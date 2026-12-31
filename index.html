@@ -622,9 +622,13 @@ async function buka(o,pw){if(!o||o.v!==1||!(o.iter>=ITER&&o.iter<=1e7))throw new
  const z=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(o.iv)},k,b64d(o.ct));
  return JSON.parse(await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('gzip'))).text());}
 
+/* Pelayar menamakan muat turun berulang "data-berkunci (1).json" dan seterusnya. Semua nama itu diterima; fail dengan "masa" paling baharu digunakan. */
+async function failTerkini(){const L=[...Array(31).keys()].map(n=>({n,u:n?`data-berkunci%20(${n}).json`:'data-berkunci.json'}));let gagal=false;
+ const R=(await Promise.all(L.map(async x=>{try{const r=await fetch(x.u,{cache:'no-store',headers:{Range:'bytes=0-199'}});if(r.status===404)return null;if(!r.ok)throw 0;const m=/"masa":(\d+)/.exec((await r.text()).slice(0,200));return {...x,m:m?+m[1]:0};}catch(e){gagal=true;return null;}}))).filter(Boolean);
+ if(gagal)throw new Error('rangkaian');R.sort((a,b)=>b.m-a.m||b.n-a.n);return R.length?R[0].u:null;}
 $('#kform').addEventListener('submit',async e=>{e.preventDefault();const s=$('#kstat'),b=$('#kbuka'),pw=$('#kpw').value;if(!pw){s.textContent='Sila masukkan kata laluan.';return;}
  b.disabled=true;s.textContent='Sedang membuka…';
- try{let o;try{const r=await fetch('data-berkunci.json',{cache:'no-store'});if(r.status===404){s.textContent='Data belum dimuat naik oleh pentadbir.';return;}if(!r.ok)throw 0;o=await r.json();}catch(x){s.textContent='Fail data tidak dapat dibaca. Semak sambungan internet dan cuba lagi.';return;}
+ try{let o;try{const nama=await failTerkini();if(!nama){s.textContent='Data belum dimuat naik oleh pentadbir.';return;}const r=await fetch(nama,{cache:'no-store'});if(!r.ok)throw 0;o=await r.json();}catch(x){s.textContent='Fail data tidak dapat dibaca. Semak sambungan internet dan cuba lagi.';return;}
   let d;try{d=await buka(o,pw);}catch(x){s.textContent='Kata laluan salah, atau fail data rosak.';$('#kpw').select();return;}
   if(!loadShared(d)){s.textContent='Format data tidak sah.';return;}
   $('#kpw').value='';s.textContent='';$('#kkunci').classList.remove('hide');}
